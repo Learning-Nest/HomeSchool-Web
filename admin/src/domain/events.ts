@@ -5,6 +5,7 @@ export const EVENT_ACTIONS: readonly { value: string; label: string }[] = [
   { value: 'created', label: 'Started' },
   { value: 'edited', label: 'Edited' },
   { value: 'image_added', label: 'Picture added' },
+  { value: 'image_generated', label: 'Picture made with AI' },
   { value: 'image_removed', label: 'Picture removed' },
   { value: 'validated', label: 'Checked' },
   { value: 'submitted', label: 'Sent for review' },
@@ -42,7 +43,12 @@ export function describeEvent(event: ActivityEvent): string {
       return typeof d.note === 'string' && d.note ? `Note: ${d.note}` : 'Sent back for changes'
     case 'image_added': {
       const bytes = num(d.bytes)
-      return bytes ? `${Math.max(1, Math.round(bytes / 1024))} KB` : 'Picture added'
+      const size = bytes ? `${Math.max(1, Math.round(bytes / 1024))} KB` : 'Picture added'
+      return d.ai_generated === true ? `${size}, made with AI` : size
+    }
+    case 'image_generated': {
+      const images = num(d.images) ?? 1
+      return `${images} ${images === 1 ? 'picture' : 'pictures'} made with AI`
     }
     case 'created':
       return 'Started a new draft'

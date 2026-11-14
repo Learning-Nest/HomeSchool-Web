@@ -5,6 +5,8 @@ import type {
   AdminActivityDetail,
   AdminActivitySummary,
   AdminStats,
+  AiImageRequest,
+  AiImageResult,
   AssetInfo,
   Assignment,
   AssignmentCreated,
@@ -107,11 +109,14 @@ export function createAdminApi(client: ApiClient) {
 
     listAssets: (activityId: string, signal?: AbortSignal) =>
       client.get<AssetInfo[]>(`/admin/activities/${seg(activityId)}/assets`, { signal }),
-    uploadAsset: (activityId: string, file: File) =>
+    uploadAsset: (activityId: string, file: File, generationId?: string) =>
       client.request<AssetInfo>('POST', '/admin/assets', {
-        query: { activity_id: activityId },
+        query: generationId ? { activity_id: activityId, generation_id: generationId } : { activity_id: activityId },
         raw: { data: file, contentType: file.type },
       }),
+    /** Asks the AI picture generator for pictures from a description. Slow: up to about two minutes. Saves nothing. */
+    generateImage: (activityId: string, request: AiImageRequest, signal?: AbortSignal) =>
+      client.post<AiImageResult>(`/admin/activities/${seg(activityId)}/images/generate`, { ...request }, { signal }),
     deleteAsset: (assetId: string) => client.delete(`/admin/assets/${seg(assetId)}`),
 
     importBundle: (bundle: Bundle, options: { dryRun: boolean; autoPublish: boolean }) =>

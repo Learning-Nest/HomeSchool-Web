@@ -2,6 +2,7 @@ import { useId, useState } from 'react'
 import type { ImageRef } from '../../domain/builder'
 import { ErrorPanel } from '../ErrorPanel'
 import { ACCEPTED_IMAGE_TYPES, MAX_UPLOAD_BYTES, useBuilder } from './BuilderContext'
+import { GenerateImageDialog } from './GenerateImageDialog'
 
 interface Props {
   /** Names the picture for screen readers and buttons, e.g. "Picture for choice B". */
@@ -25,9 +26,10 @@ export function checkImageFile(file: { type: string; size: number }): string | n
 
 /** One optional picture: upload a new file or reuse one already uploaded to this activity, and describe it. */
 export function ImageField({ label, value, onChange, compact }: Props) {
-  const { assets, upload, readOnly } = useBuilder()
+  const { assets, upload, readOnly, canGenerate } = useBuilder()
   const inputId = useId()
   const [busy, setBusy] = useState(false)
+  const [generating, setGenerating] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const [error, setError] = useState<Error | null>(null)
 
@@ -65,6 +67,7 @@ export function ImageField({ label, value, onChange, compact }: Props) {
                 Preview not available
               </span>
             )}
+            {asset?.ai_generated && <span className="ai-badge">Made with AI</span>}
           </div>
           <label className="field">
             <span className="field-label">Describe the picture ({label})</span>
@@ -102,6 +105,12 @@ export function ImageField({ label, value, onChange, compact }: Props) {
                 void onFile(file)
               }}
             />
+            {canGenerate && (
+              <button type="button" className="btn btn-small" disabled={busy} onClick={() => setGenerating(true)}>
+                Generate picture
+                <span className="visually-hidden"> — {label}</span>
+              </button>
+            )}
             {assets.length > 0 && (
               <label className="field field-inline">
                 <span className="visually-hidden">Reuse an uploaded picture for {label}</span>
@@ -123,6 +132,16 @@ export function ImageField({ label, value, onChange, compact }: Props) {
             )}
           </>
         )
+      )}
+      {generating && (
+        <GenerateImageDialog
+          label={label}
+          onCancel={() => setGenerating(false)}
+          onPicked={(picture) => {
+            setGenerating(false)
+            onChange(picture)
+          }}
+        />
       )}
       {problem && (
         <p className="field-error" role="alert">

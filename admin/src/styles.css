@@ -1002,6 +1002,19 @@ tbody th {
 .file-button { cursor: pointer; }
 .file-button:focus-within, input[type='file']:focus-visible + .file-button { outline: 3px solid var(--focus); outline-offset: 2px; }
 
+.ai-badge {
+  display: inline-block; padding: 0.1rem 0.5rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600;
+  background: var(--surface-2); border: 1px solid var(--border); color: var(--muted);
+}
+.dialog:has(.ai-options), .dialog:has(.ai-results), .dialog:has(.ai-working) { width: min(36rem, 100%); }
+.ai-options { display: grid; gap: 0.5rem; grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr)); }
+.ai-working { padding: 1rem 0; }
+.ai-results { display: flex; flex-wrap: wrap; gap: 0.75rem; border: 0; margin: 0; padding: 0; }
+.ai-result { display: grid; gap: 0.35rem; justify-items: center; padding: 0.35rem; border: 2px solid transparent; border-radius: 8px; cursor: pointer; }
+.ai-result img { max-width: 15rem; max-height: 15rem; border-radius: 6px; border: 1px solid var(--border); background: var(--surface-2); object-fit: contain; }
+.ai-result-chosen { border-color: var(--focus); }
+.field-check { display: flex; align-items: flex-start; gap: 0.5rem; }
+
 .skills { display: grid; gap: 0.5rem; }
 .skill-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
 .hints { display: grid; gap: 0.5rem; border: 1px solid var(--border); border-radius: var(--radius); padding: 0.75rem; margin: 0; }

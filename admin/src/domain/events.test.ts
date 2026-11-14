@@ -39,6 +39,9 @@ describe('describeEvent', () => {
   it('describes pictures, publishing and the rest', () => {
     expect(describeEvent(ev('image_added', { bytes: 20480 }))).toBe('20 KB')
     expect(describeEvent(ev('image_added'))).toBe('Picture added')
+    expect(describeEvent(ev('image_added', { bytes: 20480, ai_generated: true }))).toBe('20 KB, made with AI')
+    expect(describeEvent(ev('image_generated', { images: 2 }))).toBe('2 pictures made with AI')
+    expect(describeEvent(ev('image_generated', { images: 1 }))).toBe('1 picture made with AI')
     expect(describeEvent(ev('published', {}, 4))).toBe('Live as version 4')
     expect(describeEvent(ev('published', {}, null))).toBe('Live in the app')
     expect(describeEvent(ev('created'))).toBe('Started a new draft')

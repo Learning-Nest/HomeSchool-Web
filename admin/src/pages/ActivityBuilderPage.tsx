@@ -92,6 +92,7 @@ function Builder({ initial, skills, subjects, levels, initialAssets }: BuilderPr
   const [checking, setChecking] = useState(false)
   const [checkError, setCheckError] = useState<Error | null>(null)
   const [assets, setAssets] = useState(initialAssets)
+  const [canGenerate, setCanGenerate] = useState(false)
   const [newType, setNewType] = useState('single_choice')
   const [count, setCount] = useState(String(startDef?.steps.length ?? 1))
   const [pendingResize, setPendingResize] = useState<number | null>(null)
@@ -168,14 +169,32 @@ function Builder({ initial, skills, subjects, levels, initialAssets }: BuilderPr
       assets,
       skills,
       readOnly: !editable,
-      upload: async (file) => {
-        const uploaded = await api.uploadAsset(initial.id, file)
+      upload: async (file, generationId) => {
+        const uploaded = await api.uploadAsset(initial.id, file, generationId)
         setAssets((list) => (list.some((a) => a.id === uploaded.id) ? list.map((a) => (a.id === uploaded.id ? uploaded : a)) : [...list, uploaded]))
         return uploaded
       },
+      canGenerate,
+      generate: (request, signal) => api.generateImage(initial.id, request, signal),
     }),
-    [assets, skills, editable, api, initial.id],
+    [assets, skills, editable, api, initial.id, canGenerate],
   )
+
+  // The picture generator is off by default; the API says whether it is on for this person.
+  useEffect(() => {
+    let cancelled = false
+    api
+      .me()
+      .then((me) => {
+        if (!cancelled) setCanGenerate(me.capabilities.includes('images.generate'))
+      })
+      .catch(() => {
+        /* No button is better than a broken page: the generator is an extra. */
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [api])
 
   const imageUrls = useMemo(() => {
     const urls: Record<string, string> = {}

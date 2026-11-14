@@ -122,6 +122,33 @@ export interface AssetInfo {
   created_at: string
   /** Short-lived signed preview link; ask for the list again when it expires. */
   url: string | null
+  /** True when the picture was made by the AI picture generator. */
+  ai_generated?: boolean
+}
+
+export type AiImageStyle = 'storybook' | 'flat' | 'diagram' | 'none'
+export type AiImageQuality = 'low' | 'medium' | 'high'
+
+export interface AiImageRequest {
+  description: string
+  style: AiImageStyle
+  quality: AiImageQuality
+  /** How many pictures to make (1 or 2). */
+  n: number
+  /** Ask for a picture without any words in it. */
+  avoid_text: boolean
+}
+
+export interface AiGeneratedImage {
+  mime_type: string
+  b64_json: string
+}
+
+export interface AiImageResult {
+  generation_id: string
+  images: AiGeneratedImage[]
+  /** Pictures this person may still make today; null when there is no daily limit. */
+  remaining_today: number | null
 }
 
 export interface Skill {
