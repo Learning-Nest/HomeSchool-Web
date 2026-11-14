@@ -93,6 +93,7 @@ function Builder({ initial, skills, subjects, levels, initialAssets }: BuilderPr
   const [checkError, setCheckError] = useState<Error | null>(null)
   const [assets, setAssets] = useState(initialAssets)
   const [canGenerate, setCanGenerate] = useState(false)
+  const [canUseLibrary, setCanUseLibrary] = useState(false)
   const [newType, setNewType] = useState('single_choice')
   const [count, setCount] = useState(String(startDef?.steps.length ?? 1))
   const [pendingResize, setPendingResize] = useState<number | null>(null)
@@ -176,8 +177,15 @@ function Builder({ initial, skills, subjects, levels, initialAssets }: BuilderPr
       },
       canGenerate,
       generate: (request, signal) => api.generateImage(initial.id, request, signal),
+      canUseLibrary,
+      searchLibrary: (query, signal) => api.searchLibrary(query, signal),
+      addFromLibrary: async (pictureId) => {
+        const added = await api.addFromLibrary(initial.id, pictureId)
+        setAssets((list) => (list.some((a) => a.id === added.id) ? list.map((a) => (a.id === added.id ? added : a)) : [...list, added]))
+        return added
+      },
     }),
-    [assets, skills, editable, api, initial.id, canGenerate],
+    [assets, skills, editable, api, initial.id, canGenerate, canUseLibrary],
   )
 
   // The picture generator is off by default; the API says whether it is on for this person.
@@ -186,7 +194,9 @@ function Builder({ initial, skills, subjects, levels, initialAssets }: BuilderPr
     api
       .me()
       .then((me) => {
-        if (!cancelled) setCanGenerate(me.capabilities.includes('images.generate'))
+        if (cancelled) return
+        setCanGenerate(me.capabilities.includes('images.generate'))
+        setCanUseLibrary(me.capabilities.includes('images.library'))
       })
       .catch(() => {
         /* No button is better than a broken page: the generator is an extra. */

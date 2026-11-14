@@ -17,6 +17,8 @@ import { useBuilder } from './BuilderContext'
 interface Props {
   /** Names the picture for screen readers, e.g. "Picture for choice B". */
   label: string
+  /** Fills the description box, e.g. with what was just searched for in the library. */
+  initialDescription?: string
   /** The picture was uploaded to the activity and is ready to use. */
   onPicked(picture: ImageRef): void
   onCancel(): void
@@ -32,9 +34,9 @@ const MESSAGES = {
 type Phase = 'form' | 'working' | 'results'
 
 /** Describe a picture, wait for the generator, look at the result and use it (or try again). Nothing is saved until "Use". */
-export function GenerateImageDialog({ label, onPicked, onCancel }: Props) {
+export function GenerateImageDialog({ label, initialDescription = '', onPicked, onCancel }: Props) {
   const { generate, upload } = useBuilder()
-  const [description, setDescription] = useState('')
+  const [description, setDescription] = useState(initialDescription)
   const [style, setStyle] = useState<AiImageStyle>('storybook')
   const [quality, setQuality] = useState<AiImageQuality>('medium')
   const [count, setCount] = useState(1)

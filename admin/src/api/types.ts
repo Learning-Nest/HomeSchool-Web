@@ -144,6 +144,37 @@ export interface AiGeneratedImage {
   b64_json: string
 }
 
+export interface LibraryPicture {
+  id: string
+  /** What the person who made it asked for. */
+  description: string
+  style: string
+  width: number
+  height: number
+  bytes: number
+  /** How many times it has been put in an activity. */
+  uses: number
+  created_at: string
+  created_by_name: string | null
+  /** Short-lived preview link. */
+  url: string | null
+  /** 0-1 for a search, null when browsing. */
+  score: number | null
+}
+
+export interface LibrarySearch {
+  mode: string
+  items: LibraryPicture[]
+  has_more: boolean
+}
+
+export interface LibraryQuery {
+  q: string
+  style?: AiImageStyle
+  limit?: number
+  offset?: number
+}
+
 export interface AiImageResult {
   generation_id: string
   images: AiGeneratedImage[]

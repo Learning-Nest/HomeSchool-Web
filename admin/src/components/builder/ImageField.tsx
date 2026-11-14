@@ -3,6 +3,7 @@ import type { ImageRef } from '../../domain/builder'
 import { ErrorPanel } from '../ErrorPanel'
 import { ACCEPTED_IMAGE_TYPES, MAX_UPLOAD_BYTES, useBuilder } from './BuilderContext'
 import { GenerateImageDialog } from './GenerateImageDialog'
+import { LibraryDialog } from './LibraryDialog'
 
 interface Props {
   /** Names the picture for screen readers and buttons, e.g. "Picture for choice B". */
@@ -26,10 +27,11 @@ export function checkImageFile(file: { type: string; size: number }): string | n
 
 /** One optional picture: upload a new file or reuse one already uploaded to this activity, and describe it. */
 export function ImageField({ label, value, onChange, compact }: Props) {
-  const { assets, upload, readOnly, canGenerate } = useBuilder()
+  const { assets, upload, readOnly, canGenerate, canUseLibrary } = useBuilder()
   const inputId = useId()
   const [busy, setBusy] = useState(false)
-  const [generating, setGenerating] = useState(false)
+  const [generating, setGenerating] = useState<string | null>(null) // the description to start from, when open
+  const [browsing, setBrowsing] = useState(false)
   const [problem, setProblem] = useState<string | null>(null)
   const [error, setError] = useState<Error | null>(null)
 
@@ -105,8 +107,14 @@ export function ImageField({ label, value, onChange, compact }: Props) {
                 void onFile(file)
               }}
             />
+            {canUseLibrary && (
+              <button type="button" className="btn btn-small" disabled={busy} onClick={() => setBrowsing(true)}>
+                Find in library
+                <span className="visually-hidden"> — {label}</span>
+              </button>
+            )}
             {canGenerate && (
-              <button type="button" className="btn btn-small" disabled={busy} onClick={() => setGenerating(true)}>
+              <button type="button" className="btn btn-small" disabled={busy} onClick={() => setGenerating('')}>
                 Generate picture
                 <span className="visually-hidden"> — {label}</span>
               </button>
@@ -133,12 +141,27 @@ export function ImageField({ label, value, onChange, compact }: Props) {
           </>
         )
       )}
-      {generating && (
+      {browsing && (
+        <LibraryDialog
+          label={label}
+          onCancel={() => setBrowsing(false)}
+          onGenerate={(description) => {
+            setBrowsing(false)
+            setGenerating(description)
+          }}
+          onPicked={(picture) => {
+            setBrowsing(false)
+            onChange(picture)
+          }}
+        />
+      )}
+      {generating !== null && (
         <GenerateImageDialog
           label={label}
-          onCancel={() => setGenerating(false)}
+          initialDescription={generating}
+          onCancel={() => setGenerating(null)}
           onPicked={(picture) => {
-            setGenerating(false)
+            setGenerating(null)
             onChange(picture)
           }}
         />

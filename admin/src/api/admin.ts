@@ -7,6 +7,8 @@ import type {
   AdminStats,
   AiImageRequest,
   AiImageResult,
+  LibraryQuery,
+  LibrarySearch,
   AssetInfo,
   Assignment,
   AssignmentCreated,
@@ -114,6 +116,15 @@ export function createAdminApi(client: ApiClient) {
         query: generationId ? { activity_id: activityId, generation_id: generationId } : { activity_id: activityId },
         raw: { data: file, contentType: file.type },
       }),
+    /** Pictures other educators already made with the AI generator and chose to use. An empty `q` lists the most used. */
+    searchLibrary: (query: LibraryQuery, signal?: AbortSignal) =>
+      client.get<LibrarySearch>('/admin/library/pictures', {
+        query: { q: query.q, style: query.style, limit: query.limit ?? 24, offset: query.offset ?? 0 },
+        signal,
+      }),
+    /** Copies a library picture into the activity (free: nothing is generated). */
+    addFromLibrary: (activityId: string, pictureId: string) =>
+      client.post<AssetInfo>(`/admin/activities/${seg(activityId)}/assets/from-library`, { picture_id: pictureId }),
     /** Asks the AI picture generator for pictures from a description. Slow: up to about two minutes. Saves nothing. */
     generateImage: (activityId: string, request: AiImageRequest, signal?: AbortSignal) =>
       client.post<AiImageResult>(`/admin/activities/${seg(activityId)}/images/generate`, { ...request }, { signal }),

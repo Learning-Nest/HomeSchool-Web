@@ -1,5 +1,5 @@
 import { createContext, useContext, type ReactNode } from 'react'
-import type { AiImageRequest, AiImageResult, AssetInfo, Skill } from '../../api/types'
+import type { AiImageRequest, AiImageResult, AssetInfo, LibraryQuery, LibrarySearch, Skill } from '../../api/types'
 
 export const ACCEPTED_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp'] as const
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024
@@ -14,6 +14,11 @@ export interface BuilderEnv {
   canGenerate: boolean
   /** Asks the generator for pictures. Saves nothing: a picture only joins the activity when it is uploaded. */
   generate(request: AiImageRequest, signal?: AbortSignal): Promise<AiImageResult>
+  /** True when the shared picture library is available to this person (the API lists `images.library`). */
+  canUseLibrary: boolean
+  searchLibrary(query: LibraryQuery, signal?: AbortSignal): Promise<LibrarySearch>
+  /** Copies a library picture into this activity and returns it (the page also adds it to `assets`). */
+  addFromLibrary(pictureId: string): Promise<AssetInfo>
   readOnly: boolean
 }
 

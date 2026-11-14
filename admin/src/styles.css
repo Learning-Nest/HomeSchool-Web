@@ -1014,6 +1014,17 @@ tbody th {
 .ai-result img { max-width: 15rem; max-height: 15rem; border-radius: 6px; border: 1px solid var(--border); background: var(--surface-2); object-fit: contain; }
 .ai-result-chosen { border-color: var(--focus); }
 .field-check { display: flex; align-items: flex-start; gap: 0.5rem; }
+.dialog:has(.library-search) { width: min(44rem, 100%); }
+.library-search { display: flex; flex-wrap: wrap; align-items: end; gap: 0.5rem 0.75rem; }
+.library-search .field:first-child { flex: 1 1 14rem; }
+.library-results { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0.6rem; border: 0; margin: 0.5rem 0; padding: 0; max-height: 22rem; overflow-y: auto; }
+.library-item { display: grid; gap: 0.25rem; align-content: start; padding: 0.4rem; border: 2px solid var(--border); border-radius: 8px; cursor: pointer; font-size: 0.85rem; }
+.library-item img { width: 100%; height: 7rem; object-fit: contain; border-radius: 6px; background: var(--surface-2); }
+.library-item-chosen { border-color: var(--focus); }
+.library-item:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
+.library-text { overflow-wrap: anywhere; }
+.library-meta { font-size: 0.78rem; }
+.library-empty { display: grid; gap: 0.5rem; justify-items: start; }
 
 .skills { display: grid; gap: 0.5rem; }
 .skill-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.35rem; }
