@@ -1,3 +1,5 @@
+import type { Scene } from './scenes'
+
 export interface PreviewImage {
   asset: string
   alt: string
@@ -35,6 +37,8 @@ export interface PreviewStep {
   ratingOptions?: string[]
   /** v2: the skills this exercise gives evidence for. */
   skills?: string[]
+  /** How the step is shown with things to tap and drag. */
+  scene?: Scene
   answers: string[]
 }
 
@@ -50,6 +54,39 @@ const strList = (v: unknown): string[] | undefined =>
 function image(v: unknown): PreviewImage | undefined {
   if (!isObject(v) || typeof v.asset !== 'string') return undefined
   return { asset: v.asset, alt: str(v.alt) ?? '' }
+}
+
+/** Only what the preview draws is kept, and only when it has the right shape: the editor may hold anything. */
+function scene(v: unknown): Scene | undefined {
+  if (!isObject(v) || typeof v.template !== 'string') return undefined
+  const objects = (x: unknown) => (Array.isArray(x) ? x.filter(isObject) : [])
+  const cells = isObject(v.grid) && Array.isArray(v.grid.cells) ? v.grid.cells.map((row) => strList(row) ?? []) : undefined
+  const background = isObject(v.background) ? image(v.background.image) : undefined
+  return {
+    scene_version: 1,
+    template: v.template as Scene['template'],
+    ...(background ? { background: { image: background } } : {}),
+    actors: objects(v.actors).map((a, i) => {
+      const pic = image(a.image)
+      const count = num(a.count)
+      return {
+        id: str(a.id) ?? `?${i}`,
+        role: (str(a.role) ?? 'decoration') as 'decoration',
+        label: str(a.label) ?? '',
+        ...(count !== undefined ? { count: Math.min(12, Math.max(0, Math.floor(count))) } : {}),
+        ...(pic ? { image: pic } : {}),
+      }
+    }),
+    bins: objects(v.bins).map((b, i) => ({ id: str(b.id) ?? `?${i}`, label: str(b.label) ?? '' })),
+    ...(cells ? { grid: { cells } } : {}),
+    words: objects(v.words).map((w) => ({
+      step_id: str(w.step_id) ?? '?',
+      word: str(w.word) ?? '',
+      row: 0,
+      col: 0,
+      direction: 'right' as const,
+    })),
+  }
 }
 
 function labelled(v: unknown): LabelledItem[] | undefined {
@@ -132,6 +169,7 @@ export function previewSteps(definition: unknown): PreviewStep[] {
       skillCode: str(raw.skill_code) ?? skillCodes(raw.skills)?.[0],
       ratingOptions: strList(cfg.rating_options),
       skills: skillCodes(raw.skills),
+      scene: scene(cfg.scene),
     }
     return { ...parsed, answers: answerKey(key, parsed) }
   })

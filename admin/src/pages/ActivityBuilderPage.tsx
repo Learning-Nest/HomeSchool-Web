@@ -423,6 +423,7 @@ function Builder({ initial, skills, subjects, levels, initialAssets }: BuilderPr
 
             {def.steps.map((step, i) => (
               <StepCard
+                steps={def.steps}
                 key={step.id}
                 step={step}
                 index={i}

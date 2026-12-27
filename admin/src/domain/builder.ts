@@ -4,6 +4,8 @@
  * what is valid (the Validate button). The hints below only tell a person what is still missing.
  */
 
+import { forgetStep, sceneImages, sceneOf, sceneProblems, withScene, type Scene } from './scenes'
+
 export type StepType =
   | 'instruction'
   | 'media_prompt'
@@ -45,6 +47,8 @@ export interface StepConfig {
   checklist?: string[]
   rating_options?: string[]
   emoji_options?: string[]
+  /** How the step is shown with things to tap and drag; the answer format stays the step's own. */
+  scene?: Scene
 }
 
 export interface StepKey {
@@ -276,7 +280,9 @@ export function addStep(def: Definition, type: string, at?: number): Definition 
 }
 
 export function removeStep(def: Definition, index: number): Definition {
-  return { ...def, steps: def.steps.filter((_, i) => i !== index) }
+  const gone = def.steps[index]
+  const kept = def.steps.filter((_, i) => i !== index)
+  return { ...def, steps: gone ? forgetStep(kept, gone.id) : kept }
 }
 
 export function moveStep(def: Definition, from: number, to: number): Definition {
@@ -291,7 +297,9 @@ export function moveStep(def: Definition, from: number, to: number): Definition 
 export function duplicateStep(def: Definition, index: number): Definition {
   const source = def.steps[index]
   if (!source || def.steps.length >= MAX_STEPS) return def
-  const copy: Step = { ...(JSON.parse(JSON.stringify(source)) as Step), id: nextStepId(def.steps) }
+  let copy: Step = { ...(JSON.parse(JSON.stringify(source)) as Step), id: nextStepId(def.steps) }
+  // A word search names the steps whose words it hides, so a copy cannot share it.
+  if (sceneOf(copy)?.template === 'word_search') copy = withScene(copy, undefined)
   const steps = [...def.steps]
   steps.splice(index + 1, 0, copy)
   return { ...def, steps }
@@ -301,7 +309,10 @@ export function duplicateStep(def: Definition, index: number): Definition {
 export function resizeSteps(def: Definition, count: number, type = 'single_choice'): Definition {
   const target = Math.min(MAX_STEPS, Math.max(1, Math.round(count)))
   if (target === def.steps.length) return def
-  if (target < def.steps.length) return { ...def, steps: def.steps.slice(0, target) }
+  if (target < def.steps.length) {
+    const kept = def.steps.slice(0, target)
+    return { ...def, steps: def.steps.slice(target).reduce((steps, gone) => forgetStep(steps, gone.id), kept) }
+  }
   let next = def
   while (next.steps.length < target) next = addStep(next, type)
   return next
@@ -513,7 +524,7 @@ export function setHints(step: Step, hints: string[]): Step {
 // ------------------------------------------------------------------------------------------------ hints for authors
 
 /** Things still missing in one exercise, in plain words. The server's Validate is the real check. */
-export function stepHints(step: Step): string[] {
+export function stepHints(step: Step, steps: readonly Step[] = [step]): string[] {
   if (step.enabled === false) return []
   const out: string[] = []
   const cfg = step.config ?? {}
@@ -555,6 +566,7 @@ export function stepHints(step: Step): string[] {
     }
   }
   if (step.image && !step.image.alt.trim() && step.type !== 'media_prompt') out.push('Describe the picture in a few words.')
+  out.push(...sceneProblems(step, steps))
   if (needsSkill(step) && (step.skills ?? []).length === 0) out.push('Choose the skill this exercise practises.')
   return out
 }
@@ -574,6 +586,7 @@ export function imageRefs(def: Definition): ImageRef[] {
   const refs: ImageRef[] = []
   for (const step of def.steps) {
     if (step.image) refs.push(step.image)
+    refs.push(...sceneImages(step.config?.scene))
     for (const list of [step.config?.options, step.config?.items, step.config?.left, step.config?.right]) {
       for (const c of list ?? []) if (c.image) refs.push(c.image)
     }

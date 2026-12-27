@@ -1,3 +1,4 @@
+import { STYLE_CHOICES } from './aiImages'
 import { describe, expect, it } from 'vitest'
 import { altFromDescription, dataUrl, MAX_ALT_CHARS, pictureFile, remainingNote } from './aiImages'
 
@@ -42,5 +43,12 @@ describe('dataUrl and remainingNote', () => {
     expect(remainingNote(3)).toBe('You can make 3 more pictures today.')
     expect(remainingNote(1)).toBe('You can make 1 more picture today.')
     expect(remainingNote(0)).toBe('That was your last picture for today.')
+  })
+})
+
+describe('picture styles', () => {
+  it('offers the sticker style for scene pictures', () => {
+    expect(STYLE_CHOICES.map((s) => s.value)).toEqual(['storybook', 'flat', 'diagram', 'sticker', 'none'])
+    expect(STYLE_CHOICES.find((s) => s.value === 'sticker')?.hint).toContain('no background')
   })
 })

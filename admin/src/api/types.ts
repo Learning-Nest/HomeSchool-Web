@@ -126,7 +126,7 @@ export interface AssetInfo {
   ai_generated?: boolean
 }
 
-export type AiImageStyle = 'storybook' | 'flat' | 'diagram' | 'none'
+export type AiImageStyle = 'storybook' | 'flat' | 'diagram' | 'sticker' | 'none'
 export type AiImageQuality = 'low' | 'medium' | 'high'
 
 export interface AiImageRequest {

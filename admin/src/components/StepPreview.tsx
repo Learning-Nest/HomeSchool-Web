@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { TEMPLATE_LABELS, type Scene, type SceneActor } from '../domain/scenes'
 import { previewSteps, STEP_TYPE_LABELS, type LabelledItem, type PreviewImage, type PreviewStep } from '../domain/steps'
 
 /** Asset id -> a link the browser can load (the editor gets these from the activity's picture list). */
@@ -32,6 +33,62 @@ function ItemList({ items, className, urls }: { items: LabelledItem[]; className
         </li>
       ))}
     </ul>
+  )
+}
+
+/** A still picture of the scene: what is on screen before the child touches anything. */
+function ScenePreview({ scene, urls }: { scene: Scene; urls: ImageUrls }) {
+  const actors = scene.actors ?? []
+  const card = (actor: SceneActor, key: string) => (
+    <li key={key} className="scene-card">
+      {actor.image && <Picture image={actor.image} urls={urls} className="pic-small" />}
+      <span>{actor.label}</span>
+    </li>
+  )
+  const row = (roles: string[]) => actors.filter((a) => roles.includes(a.role)).map((a) => card(a, a.id))
+  const name = TEMPLATE_LABELS[scene.template] ?? scene.template
+  return (
+    <div className="scene-preview" role="group" aria-label={`Interactive scene: ${name}`}>
+      <p className="preview-note">Interactive: {name}</p>
+      {scene.background && <Picture image={scene.background.image} urls={urls} />}
+      {scene.template === 'word_search' ? (
+        <>
+          <table className="word-grid">
+            <tbody>
+              {(scene.grid?.cells ?? []).map((cells, r) => (
+                <tr key={r}>
+                  {cells.map((c, i) => (
+                    <td key={i}>{c}</td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="preview-note">Find: {(scene.words ?? []).map((w) => w.word).join(', ')}</p>
+        </>
+      ) : scene.template === 'count_and_tap' ? (
+        <ul className="scene-row">
+          {actors
+            .filter((a) => a.role === 'counted')
+            .flatMap((a) => Array.from({ length: a.count ?? 0 }, (_, i) => card(a, `${a.id}-${i}`)))}
+        </ul>
+      ) : (
+        <>
+          <ul className="scene-row">{row(['choice', 'draggable'])}</ul>
+          <ul className="scene-row">{row(['target'])}</ul>
+          {scene.template === 'sort_into_groups' && (
+            <ul className="scene-row">
+              {(scene.bins ?? []).map((b) => (
+                <li key={b.id} className="scene-bin">
+                  {b.label || 'Unnamed group'}
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+      <ul className="scene-row">{row(['decoration'])}</ul>
+    </div>
   )
 }
 
@@ -181,6 +238,7 @@ export function StepPreview({ definition, images = {} }: { definition: unknown; 
                 {step.disabled && <span className="badge badge-archived">Hidden from children</span>}
               </p>
               <StepBody step={step} urls={images} />
+              {step.scene && <ScenePreview scene={step.scene} urls={images} />}
               {step.skills && step.skills.length > 0 && (
                 <p className="preview-skills">
                   Skills:{' '}

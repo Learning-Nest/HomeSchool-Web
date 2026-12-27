@@ -11,13 +11,17 @@ import {
   stepTypeInfo,
   type Step,
 } from '../../domain/builder'
+import { syncScene } from '../../domain/scenes'
 import { useBuilder } from './BuilderContext'
 import { ImageField } from './ImageField'
+import { SceneEditor } from './SceneEditor'
 import { SkillPicker } from './SkillPicker'
 import { StepBody } from './StepBodies'
 
 export interface StepCardProps {
   step: Step
+  /** Every exercise of the activity, for scenes that reach across exercises. */
+  steps?: readonly Step[]
   index: number
   count: number
   subject: string | undefined
@@ -32,10 +36,12 @@ export interface StepCardProps {
 const GROUPS = ['Teach', 'Ask', 'Do', 'Reflect'] as const
 
 /** One exercise of the activity as a form. */
-export function StepCard({ step, index, count, subject, problems, onChange, onMove, onDuplicate, onRemove }: StepCardProps) {
+export function StepCard({ step, steps = [step], index, count, subject, problems, onChange, onMove, onDuplicate, onRemove }: StepCardProps) {
+  /** An edit to the options, pairs or answer carries through to the scene. */
+  const changeAnswers = (next: Step) => onChange(syncScene(next))
   const { readOnly } = useBuilder()
   const info = stepTypeInfo(step.type)
-  const todo = problems.length === 0 ? stepHints(step) : []
+  const todo = problems.length === 0 ? stepHints(step, steps) : []
   const hints = step.feedback?.hints ?? []
   const headingId = `step-${step.id}-heading`
   const off = step.enabled === false
@@ -116,7 +122,9 @@ export function StepCard({ step, index, count, subject, problems, onChange, onMo
         />
       )}
 
-      <StepBody key={`${step.id}-${step.type}`} step={step} onChange={onChange} />
+      <StepBody key={`${step.id}-${step.type}`} step={step} onChange={changeAnswers} />
+
+      <SceneEditor step={step} steps={steps} index={index} onChange={onChange} />
 
       <SkillPicker
         stepId={step.id}
