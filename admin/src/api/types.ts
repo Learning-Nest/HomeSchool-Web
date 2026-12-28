@@ -361,6 +361,8 @@ export interface ReleasePolicyValues {
   revision_open_cap: number
   revision_cooldown_days: number
   child_daily_practice_limit: number
+  /** Off: the next set comes as soon as the last one is done far enough, also on the same day. */
+  one_set_per_day: boolean
 }
 
 export interface ReleasePolicy extends ReleasePolicyValues {
