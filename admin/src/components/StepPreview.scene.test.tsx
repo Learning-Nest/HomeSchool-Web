@@ -49,6 +49,27 @@ describe('scene preview', () => {
     expect(within(scene()).getByText('Find: cat')).toBeTruthy()
   })
 
+  it('shows the groups of a story and the ends of a number line', () => {
+    const made = newScene({ id: 's1', type: 'numeric_input', prompt: 'n', key: { answer: 6 } }, 'story_math')!
+    const s = sceneOf(made)!
+    preview({
+      ...made,
+      config: { scene: { ...s, story: { operation: 'equal_groups', groups: 2 }, actors: [{ ...s.actors![0]!, label: 'egg', count: 3 }] } },
+    })
+    expect(within(scene()).getByText('2 equal groups')).toBeTruthy()
+    expect(within(scene()).getAllByText('egg')).toHaveLength(6)
+  })
+
+  it('names the ends of a number line', () => {
+    preview({
+      id: 's1',
+      type: 'sequence_order',
+      prompt: 'n',
+      config: { scene: { template: 'put_in_order', actors: [], line: { start: 'small', end: 'big' } } },
+    })
+    expect(within(scene()).getByText(/small → big/)).toBeTruthy()
+  })
+
   it.each([
     null,
     'x',

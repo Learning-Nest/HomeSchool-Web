@@ -27,8 +27,11 @@ import {
   sceneImages,
   sceneOf,
   sceneProblems,
+  storyPictures,
+  storyResult,
   syncScene,
   templatesFor,
+  withOperation,
   withScene,
   wordCandidates,
   wordFor,
@@ -61,14 +64,14 @@ const def = (...steps: Step[]): Definition => ({ schema_version: 2, steps })
 
 describe('which steps can have a scene', () => {
   it.each([
-    ['numeric_input', ['count_and_tap']],
+    ['numeric_input', ['count_and_tap', 'story_math']],
     ['single_choice', ['tap_to_choose']],
     ['multi_choice', ['pick_all', 'sort_into_groups']],
     ['match_pairs', ['drag_to_target']],
     ['short_text', ['word_search']],
     ['instruction', []],
     ['media_prompt', []],
-    ['sequence_order', []],
+    ['sequence_order', ['put_in_order']],
     ['timer_task', []],
     ['audio_record', []],
     ['photo_evidence', []],
@@ -410,5 +413,84 @@ describe('scene pictures', () => {
     expect(imageRefs(def(step)).map((r) => r.asset)).toEqual(['bg', 'apple'])
     expect(usedAssetIds(def(step))).toEqual(new Set(['bg', 'apple']))
     expect(sceneImages(undefined)).toEqual([])
+  })
+})
+
+const order = (n: number): Step => ({
+  id: 's1',
+  type: 'sequence_order',
+  prompt: 'Order',
+  config: { items: Array.from({ length: n }, (_, i) => ({ id: `i${i + 1}`, label: `I${i + 1}` })) },
+  key: { correct_order: Array.from({ length: n }, (_, i) => `i${i + 1}`) },
+})
+const problems = (step: Step) => sceneProblems(step).join(' ')
+
+describe('put in order', () => {
+  it('makes one draggable picture per item, in item order, and leaves the key alone', () => {
+    const step = make(order(3), 'put_in_order')
+    expect(sceneOf(step)!.actors!.map((a) => [a.role, a.ref])).toEqual([
+      ['draggable', 'i1'],
+      ['draggable', 'i2'],
+      ['draggable', 'i3'],
+    ])
+    expect(step.key).toEqual(order(3).key)
+    expect(sceneProblems(step)).toEqual([])
+  })
+
+  it('shows at most eight items', () => {
+    expect(problems(make(order(8), 'put_in_order'))).toBe('')
+    expect(problems(make(order(9), 'put_in_order'))).toContain('at most 8 items')
+  })
+
+  it('wants both ends of a number line named', () => {
+    const step = make(order(3), 'put_in_order')
+    const scene = sceneOf(step)!
+    const half = withScene(step, { ...scene, layout: 'number_line', line: { start: 'small', end: ' ' } })
+    expect(problems(half)).toContain('both ends')
+    const full = withScene(step, { ...scene, layout: 'number_line', line: { start: 'small', end: 'big' } })
+    expect(problems(full)).toBe('')
+  })
+})
+
+describe('story sums', () => {
+  it.each([1, 2, 5, 12, 20, 24])('starts as two groups that add up (%i), when two groups can hold it', (answer) => {
+    const step = make(number(answer), 'story_math')
+    const result = storyResult(sceneOf(step)!)!
+    if (answer >= 2) expect(result).toBe(answer)
+    else expect(result).not.toBe(answer) // one cannot be made from two groups of at least one
+  })
+
+  it.each([
+    ['add', 7],
+    ['take_away', 3],
+    ['take_away', 0],
+    ['equal_groups', 12],
+    ['equal_groups', 9],
+  ] as const)('%s comes to the answer %i', (operation, answer) => {
+    const step = withOperation(make(number(answer), 'story_math'), operation)
+    expect(storyResult(sceneOf(step)!)).toBe(answer)
+  })
+
+  it('keeps the name of the thing when the kind of sum changes', () => {
+    const step = make(number(6), 'story_math')
+    const scene = sceneOf(step)!
+    const named = withScene(step, { ...scene, actors: scene.actors!.map((a) => ({ ...a, label: 'apple' })) })
+    for (const operation of ['take_away', 'equal_groups', 'add'] as const) {
+      const actors = sceneOf(withOperation(named, operation))!.actors!
+      expect(actors.every((a) => a.label === 'apple')).toBe(true)
+      expect(new Set(actors.map((a) => a.id)).size).toBe(actors.length)
+    }
+  })
+
+  it('counts every picture on the screen', () => {
+    expect(storyPictures(sceneOf(withOperation(make(number(12), 'story_math'), 'equal_groups'))!)).toBe(12)
+    expect(storyPictures(sceneOf(withOperation(make(number(3), 'story_math'), 'take_away'))!)).toBe(5)
+  })
+
+  it('says when the story and the answer disagree', () => {
+    const step = make(number(7), 'story_math')
+    expect(problems({ ...step, key: { answer: 8 } })).toContain('comes to 7, but the answer is 8')
+    expect(problems({ ...step, key: { answer: 7, tolerance: 1 } })).toContain('no tolerance')
+    expect(problems(syncScene({ ...step, key: { answer: 8 } }))).toContain('comes to 7')
   })
 })

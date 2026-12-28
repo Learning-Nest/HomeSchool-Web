@@ -66,6 +66,25 @@ function ScenePreview({ scene, urls }: { scene: Scene; urls: ImageUrls }) {
           </table>
           <p className="preview-note">Find: {(scene.words ?? []).map((w) => w.word).join(', ')}</p>
         </>
+      ) : scene.template === 'story_math' ? (
+        <>
+          <p className="preview-note">
+            {scene.story?.operation === 'take_away'
+              ? `The child takes ${scene.story.take} away`
+              : scene.story?.operation === 'equal_groups'
+                ? `${scene.story.groups} equal groups`
+                : 'The child puts the groups together'}
+          </p>
+          {actors
+            .filter((a) => a.role === 'counted')
+            .flatMap((a) =>
+              Array.from({ length: scene.story?.operation === 'equal_groups' ? (scene.story.groups ?? 0) : 1 }, (_, g) => (
+                <ul key={`${a.id}-g${g}`} className="scene-row scene-group">
+                  {Array.from({ length: a.count ?? 0 }, (_, i) => card(a, `${a.id}-${g}-${i}`))}
+                </ul>
+              )),
+            )}
+        </>
       ) : scene.template === 'count_and_tap' ? (
         <ul className="scene-row">
           {actors
@@ -75,6 +94,11 @@ function ScenePreview({ scene, urls }: { scene: Scene; urls: ImageUrls }) {
       ) : (
         <>
           <ul className="scene-row">{row(['choice', 'draggable'])}</ul>
+          {scene.line && (
+            <p className="preview-note">
+              Number line: {scene.line.start} → {scene.line.end}
+            </p>
+          )}
           <ul className="scene-row">{row(['target'])}</ul>
           {scene.template === 'sort_into_groups' && (
             <ul className="scene-row">

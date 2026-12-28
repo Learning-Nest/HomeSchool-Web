@@ -62,8 +62,17 @@ function scene(v: unknown): Scene | undefined {
   const objects = (x: unknown) => (Array.isArray(x) ? x.filter(isObject) : [])
   const cells = isObject(v.grid) && Array.isArray(v.grid.cells) ? v.grid.cells.map((row) => strList(row) ?? []) : undefined
   const background = isObject(v.background) ? image(v.background.image) : undefined
+  const line = isObject(v.line) ? { start: str(v.line.start) ?? '', end: str(v.line.end) ?? '' } : undefined
+  const operation = isObject(v.story) ? str(v.story.operation) : undefined
+  const small = (x: unknown) => (typeof x === 'number' ? Math.min(12, Math.max(0, Math.floor(x))) : undefined)
+  const story =
+    isObject(v.story) && operation
+      ? { operation: operation as 'add', take: small(v.story.take), groups: small(v.story.groups) }
+      : undefined
   return {
     scene_version: 1,
+    ...(line ? { line } : {}),
+    ...(story ? { story } : {}),
     template: v.template as Scene['template'],
     ...(background ? { background: { image: background } } : {}),
     actors: objects(v.actors).map((a, i) => {

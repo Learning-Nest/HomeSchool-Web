@@ -1209,3 +1209,9 @@ tr[aria-selected='true'] > * {
   height: 2rem;
   text-align: center;
 }
+
+.scene-group {
+  border: 1px dashed currentColor;
+  border-radius: 8px;
+  padding: 4px;
+}

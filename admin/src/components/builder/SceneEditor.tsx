@@ -4,9 +4,12 @@ import {
   buildWordSearch,
   MAX_BRIEF,
   MAX_LABEL,
+  MAX_LINE_LABEL,
   MAX_SCENE_WORDS,
   newScene,
   sceneOf,
+  storyResult,
+  withOperation,
   syncScene,
   TEMPLATE_LABELS,
   templatesFor,
@@ -16,6 +19,7 @@ import {
   type SceneActor,
   type SceneLayout,
   type SceneTemplate,
+  type StoryOperation,
   type WordCandidate,
 } from '../../domain/scenes'
 import { useBuilder } from './BuilderContext'
@@ -25,6 +29,8 @@ const LAYOUTS: Partial<Record<SceneTemplate, readonly SceneLayout[]>> = {
   count_and_tap: ['scatter', 'row', 'grid'],
   tap_to_choose: ['row', 'grid', 'scatter'],
   pick_all: ['grid', 'row', 'scatter'],
+  put_in_order: ['row', 'grid', 'number_line'],
+  story_math: ['row', 'grid', 'scatter'],
 }
 const LAYOUT_LABELS: Record<SceneLayout, string> = {
   scatter: 'Scattered',
@@ -32,6 +38,7 @@ const LAYOUT_LABELS: Record<SceneLayout, string> = {
   grid: 'In a grid',
   bins_bottom: 'Groups at the bottom',
   two_sides: 'Two sides',
+  number_line: 'On a number line',
 }
 const ROLE_LABELS: Record<string, string> = {
   counted: 'Picture to count',
@@ -114,7 +121,13 @@ export function SceneEditor({ step, steps, index, onChange }: Props) {
       {layouts && (
         <label className="field">
           <span className="field-label">Arrangement</span>
-          <select value={scene.layout ?? layouts[0]} disabled={readOnly} onChange={(e) => update({ layout: e.target.value as SceneLayout })}>
+          <select value={scene.layout ?? layouts[0]} disabled={readOnly} onChange={(e) => {
+              const { line: _old, ...rest } = scene
+              void _old
+              const layout = e.target.value as SceneLayout
+              onChange(withScene(step, { ...(layout === 'number_line' ? scene : rest), layout }))
+            }}
+          >
             {layouts.map((l) => (
               <option key={l} value={l}>
                 {LAYOUT_LABELS[l]}
@@ -144,6 +157,27 @@ export function SceneEditor({ step, steps, index, onChange }: Props) {
           </select>
         </label>
       )}
+
+      {scene.layout === 'number_line' &&
+        (['start', 'end'] as const).map((end) => (
+          <label key={end} className="field">
+            <span className="field-label">{end === 'start' ? 'Left end of the line says' : 'Right end of the line says'}</span>
+            <input
+              type="text"
+              maxLength={MAX_LINE_LABEL}
+              value={scene.line?.[end] ?? ''}
+              disabled={readOnly}
+              onChange={(e) => {
+                const { line: _old, ...rest } = scene
+                void _old
+                const line = { start: '', end: '', ...scene.line, [end]: e.target.value }
+                onChange(withScene(step, line.start || line.end ? { ...rest, line } : rest))
+              }}
+            />
+          </label>
+        ))}
+
+      {scene.template === 'story_math' && <StoryControls step={step} scene={scene} readOnly={readOnly} update={update} onChange={onChange} />}
 
       {scene.template === 'sort_into_groups' && (
         <>
@@ -180,7 +214,28 @@ export function SceneEditor({ step, steps, index, onChange }: Props) {
             const what = `${ROLE_LABELS[actor.role] ?? actor.role} ${actor.label || actor.id}`
             return (
               <li key={actor.id}>
-                {actor.role === 'counted' ? (
+                {actor.role === 'counted' && scene.template === 'story_math' ? (
+                  <>
+                    <label className="field">
+                      <span className="field-label">What is in the group ({actor.id})</span>
+                      <input
+                        type="text"
+                        maxLength={MAX_LABEL}
+                        value={actor.label}
+                        disabled={readOnly}
+                        onChange={(e) => setActor(actor.id, { label: e.target.value })}
+                      />
+                    </label>
+                    <NumberField
+                      label={`How many in the group (${actor.id})`}
+                      value={actor.count}
+                      min={1}
+                      max={12}
+                      disabled={readOnly}
+                      onChange={(count) => setActor(actor.id, { count })}
+                    />
+                  </>
+                ) : actor.role === 'counted' ? (
                   <>
                     <label className="field">
                       <span className="field-label">What is being counted</span>
@@ -243,6 +298,98 @@ export function SceneEditor({ step, steps, index, onChange }: Props) {
         }}
       />
     </fieldset>
+  )
+}
+
+function NumberField({
+  label,
+  value,
+  min,
+  max,
+  disabled,
+  onChange,
+}: {
+  label: string
+  value: number | undefined
+  min: number
+  max: number
+  disabled: boolean
+  onChange(n: number): void
+}) {
+  return (
+    <label className="field">
+      <span className="field-label">{label}</span>
+      <select value={value} disabled={disabled} onChange={(e) => onChange(Number(e.target.value))}>
+        {Array.from({ length: max - min + 1 }, (_, i) => min + i).map((n) => (
+          <option key={n} value={n}>
+            {n}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
+function StoryControls({
+  step,
+  scene,
+  readOnly,
+  update,
+  onChange,
+}: {
+  step: Step
+  scene: Scene
+  readOnly: boolean
+  update(patch: Partial<Scene>): void
+  onChange(next: Step): void
+}) {
+  const story = scene.story ?? { operation: 'add' as const }
+  const actors = scene.actors ?? []
+  const groups = actors.filter((a) => a.role === 'counted')
+  const result = storyResult(scene)
+  return (
+    <>
+      <label className="field">
+        <span className="field-label">Kind of sum</span>
+        <select
+          value={story.operation}
+          disabled={readOnly}
+          onChange={(e) => onChange(withOperation(step, e.target.value as StoryOperation))}
+        >
+          <option value="add">Put groups together</option>
+          <option value="take_away">Take some away</option>
+          <option value="equal_groups">Equal groups</option>
+        </select>
+      </label>
+      {story.operation === 'take_away' && (
+        <NumberField label="How many are taken away" value={story.take} min={1} max={12} disabled={readOnly}
+          onChange={(take) => update({ story: { ...story, take } })} />
+      )}
+      {story.operation === 'equal_groups' && (
+        <NumberField label="How many groups" value={story.groups} min={2} max={6} disabled={readOnly}
+          onChange={(n) => update({ story: { ...story, groups: n } })} />
+      )}
+      {story.operation === 'add' && !readOnly && (
+        <div className="row-actions">
+          {groups.length < 3 ? (
+            <button type="button" className="btn btn-small" onClick={() => {
+              let n = 1
+              while (actors.some((a) => a.id === `a${n}`)) n++
+              update({ actors: [...actors, { id: `a${n}`, role: 'counted', label: groups[0]?.label ?? '', count: 1 }] })
+            }}>
+              Add a third group
+            </button>
+          ) : (
+            <button type="button" className="btn btn-small" onClick={() => update({ actors: actors.filter((a) => a.id !== groups[2]!.id) })}>
+              Remove the third group
+            </button>
+          )}
+        </div>
+      )}
+      <p className="muted">
+        The story comes to {result ?? '?'}; the answer of the exercise is {step.key?.answer ?? 'not set'}.
+      </p>
+    </>
   )
 }
 

@@ -64,7 +64,7 @@ const type = (label: RegExp | string, value: string) => fireEvent.change(screen.
 const withScene = (step: Step, template: SceneTemplate, steps?: Step[]) => newScene(step, template, steps)!
 
 describe('SceneEditor', () => {
-  it.each(['instruction', 'sequence_order', 'parent_checklist'])('offers nothing for %s', (kind) => {
+  it.each(['instruction', 'timer_task', 'parent_checklist'])('offers nothing for %s', (kind) => {
     show({ id: 's1', type: kind, prompt: 'x' })
     expect(screen.queryByRole('group', { name: /Interactive scene/ })).toBeNull()
   })
@@ -159,6 +159,43 @@ describe('SceneEditor', () => {
     expect(screen.queryByRole('button', { name: /Remove scene/ })).toBeNull()
     expect(screen.queryByRole('button', { name: /Change to/ })).toBeNull()
     expect((screen.getByLabelText('Name of group 1') as HTMLInputElement).disabled).toBe(true)
+  })
+
+  it('adds an ordering scene and names the ends of its number line', () => {
+    const latest = show({
+      id: 's1',
+      type: 'sequence_order',
+      prompt: 'Order',
+      config: { items: [{ id: 'i1', label: 'ant' }, { id: 'i2', label: 'cow' }] },
+      key: { correct_order: ['i1', 'i2'] },
+    })
+    click(/Add: Put in order/)
+    type('Arrangement', 'number_line')
+    type('Left end of the line says', 'small')
+    type('Right end of the line says', 'big')
+    expect(sceneOf(latest.step)).toMatchObject({ layout: 'number_line', line: { start: 'small', end: 'big' } })
+    type('Arrangement', 'row')
+    expect(sceneOf(latest.step)).not.toHaveProperty('line')
+  })
+
+  it('changes the kind of sum and the groups of a story', () => {
+    const latest = show(number)
+    click(/Add: Act out the sum/)
+    expect(sceneOf(latest.step)!.story).toEqual({ operation: 'add' })
+    click('Add a third group')
+    expect(sceneOf(latest.step)!.actors).toHaveLength(3)
+    expect(screen.getByText(/The story comes to 5; the answer of the exercise is 4/)).toBeTruthy()
+    click('Remove the third group')
+    type('Kind of sum', 'take_away')
+    expect(sceneOf(latest.step)!.story).toEqual({ operation: 'take_away', take: 2 })
+    type('How many are taken away', '1')
+    type(/How many in the group/, '5')
+    expect(screen.getByText(/The story comes to 4; the answer of the exercise is 4/)).toBeTruthy()
+    type('Kind of sum', 'equal_groups')
+    type('How many groups', '4')
+    type(/What is in the group/, 'egg')
+    expect(sceneOf(latest.step)!.story).toEqual({ operation: 'equal_groups', groups: 4 })
+    expect(sceneOf(latest.step)!.actors![0]!.label).toBe('egg')
   })
 
   it('offers no scene when read-only and there is none', () => {

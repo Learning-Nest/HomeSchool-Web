@@ -4,8 +4,15 @@
  */
 import type { Choice, ImageRef, Step } from './builder'
 
-export type SceneTemplate = 'count_and_tap' | 'tap_to_choose' | 'pick_all' | 'drag_to_target' | 'sort_into_groups' | 'word_search'
-export type SceneLayout = 'scatter' | 'row' | 'grid' | 'bins_bottom' | 'two_sides'
+export type SceneTemplate = 'count_and_tap' | 'tap_to_choose' | 'pick_all' | 'drag_to_target' | 'sort_into_groups' | 'put_in_order' | 'story_math' | 'word_search'
+export type SceneLayout = 'scatter' | 'row' | 'grid' | 'bins_bottom' | 'two_sides' | 'number_line'
+export type StoryOperation = 'add' | 'take_away' | 'equal_groups'
+
+export interface SceneStory {
+  operation: StoryOperation
+  take?: number
+  groups?: number
+}
 export type ActorRole = 'counted' | 'choice' | 'draggable' | 'target' | 'decoration'
 export type WordDirection = 'right' | 'down' | 'down_right'
 
@@ -37,6 +44,8 @@ export interface Scene {
   select_bin?: string
   grid?: { cells: string[][] }
   words?: SceneWord[]
+  line?: { start: string; end: string }
+  story?: SceneStory
   motions?: { enter?: 'pop_in'; on_tap?: 'bounce' | 'wiggle' | 'pulse' }
 }
 
@@ -49,6 +58,9 @@ export const GRID_MIN = 4
 export const GRID_MAX = 10
 export const MAX_LABEL = 100
 export const MAX_BRIEF = 300
+export const MAX_ORDER_ITEMS = 8
+export const MAX_STORY_PICTURES = 24
+export const MAX_LINE_LABEL = 40
 
 export const TEMPLATE_LABELS: Record<SceneTemplate, string> = {
   count_and_tap: 'Tap to count',
@@ -56,11 +68,14 @@ export const TEMPLATE_LABELS: Record<SceneTemplate, string> = {
   pick_all: 'Tap all that apply',
   drag_to_target: 'Drag to match',
   sort_into_groups: 'Sort into two groups',
+  put_in_order: 'Put in order',
+  story_math: 'Act out the sum',
   word_search: 'Word search',
 }
 
 const TEMPLATES_BY_TYPE: Record<string, readonly SceneTemplate[]> = {
-  numeric_input: ['count_and_tap'],
+  numeric_input: ['count_and_tap', 'story_math'],
+  sequence_order: ['put_in_order'],
   single_choice: ['tap_to_choose'],
   multi_choice: ['pick_all', 'sort_into_groups'],
   match_pairs: ['drag_to_target'],
@@ -97,6 +112,58 @@ export function letters(word: string): string[] {
 export function clampCount(answer: number | undefined): number {
   if (answer === undefined || !Number.isFinite(answer)) return MIN_COUNT
   return Math.min(MAX_COUNT, Math.max(MIN_COUNT, Math.round(answer)))
+}
+
+// ------------------------------------------------------------------------------------------------ stories
+
+const counted = (scene: Scene): number[] => (scene.actors ?? []).filter((a) => a.role === 'counted').map((a) => a.count ?? 0)
+
+/** The answer a story comes to, or null when its groups do not suit its operation. */
+export function storyResult(scene: Scene): number | null {
+  const counts = counted(scene)
+  const story = scene.story
+  if (!story) return null
+  if (story.operation === 'add') return counts.length >= 2 && counts.length <= 3 ? counts.reduce((a, b) => a + b, 0) : null
+  if (counts.length !== 1) return null
+  if (story.operation === 'take_away') return story.take && story.take <= counts[0]! ? counts[0]! - story.take : null
+  return story.groups ? counts[0]! * story.groups : null
+}
+
+/** How many pictures a story puts on the screen. */
+export function storyPictures(scene: Scene): number {
+  const total = counted(scene).reduce((a, b) => a + b, 0)
+  return scene.story?.operation === 'equal_groups' ? total * (scene.story.groups ?? 0) : total
+}
+
+const within = (n: number): number => Math.min(MAX_COUNT, Math.max(1, n))
+
+/** Switches a story to another operation, with starting numbers that come to the answer where that is possible. */
+export function withOperation(step: Step, operation: StoryOperation): Step {
+  const scene = sceneOf(step)
+  if (!scene) return step
+  const answer = Number.isInteger(step.key?.answer) ? (step.key!.answer as number) : 2
+  const old = (scene.actors ?? []).filter((a) => a.role === 'counted')
+  const decorations = (scene.actors ?? []).filter((a) => a.role === 'decoration')
+  const used = new Set((scene.actors ?? []).map((a) => a.id))
+  const group = (i: number, count: number): SceneActor => {
+    const before = old[i] ?? { id: actorId(used), role: 'counted' as const, label: old[0]?.label ?? '' }
+    return { ...before, count }
+  }
+  let story: SceneStory = { operation }
+  let groups: SceneActor[]
+  if (operation === 'add') {
+    const first = within(Math.ceil(answer / 2))
+    groups = [group(0, first), group(1, within(answer - first))]
+  } else if (operation === 'take_away') {
+    const start = within(answer + 2)
+    story = { operation, take: Math.max(1, start - answer) }
+    groups = [group(0, start)]
+  } else {
+    const n = [2, 3, 4, 5, 6].find((g) => answer % g === 0 && answer / g <= MAX_COUNT) ?? 2
+    story = { operation, groups: n }
+    groups = [group(0, within(Math.round(answer / n)))]
+  }
+  return withScene(step, { ...scene, story, actors: [...groups, ...decorations] })
 }
 
 // ------------------------------------------------------------------------------------------------ actors
@@ -148,6 +215,12 @@ export function syncScene(step: Step): Step {
     case 'sort_into_groups':
       actors = actorsFor(step.config?.options ?? [], 'draggable', old, used)
       break
+    case 'put_in_order':
+      actors = actorsFor(step.config?.items ?? [], 'draggable', old, used)
+      break
+    case 'story_math':
+      // The groups are the author's: the answer alone does not say how the story goes.
+      return step
     case 'drag_to_target':
       actors = [
         ...actorsFor(step.config?.left ?? [], 'draggable', old, used),
@@ -299,7 +372,11 @@ export function newScene(step: Step, template: SceneTemplate, steps: readonly St
   else if (template === 'tap_to_choose') base.layout = 'row'
   else if (template === 'pick_all') base.layout = 'grid'
   else if (template === 'drag_to_target') base.layout = 'two_sides'
-  else {
+  else if (template === 'put_in_order') base.layout = 'row'
+  else if (template === 'story_math') {
+    base.layout = 'row'
+    return withOperation(withScene(step, { ...base, story: { operation: 'add' } }), 'add')
+  } else {
     base.layout = 'bins_bottom'
     base.bins = [
       { id: 'yes', label: '' },
@@ -347,6 +424,18 @@ export function sceneProblems(step: Step, steps: readonly Step[] = [step]): stri
         out.push(`A matching scene can show at most ${MAX_SCENE_PAIRS} pairs.`)
       }
       break
+    case 'put_in_order':
+      if ((step.config?.items?.length ?? 0) > MAX_ORDER_ITEMS) out.push(`A scene can show at most ${MAX_ORDER_ITEMS} items to order.`)
+      if (scene.line && (!scene.line.start.trim() || !scene.line.end.trim())) out.push('Name both ends of the number line.')
+      break
+    case 'story_math': {
+      const result = storyResult(scene)
+      if (result === null) out.push('The groups do not suit this kind of sum.')
+      else if (result !== step.key?.answer) out.push(`The story comes to ${result}, but the answer is ${step.key?.answer ?? 'not set'}.`)
+      if (storyPictures(scene) > MAX_STORY_PICTURES) out.push(`A story can show at most ${MAX_STORY_PICTURES} pictures.`)
+      if (step.key?.tolerance) out.push('Story sums need the exact number (no tolerance).')
+      break
+    }
     case 'word_search': {
       const words = scene.words ?? []
       const cells = scene.grid?.cells ?? []
