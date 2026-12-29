@@ -17,6 +17,7 @@ const policy = (overrides: Record<string, unknown> = {}) => ({
   revision_open_cap: 5,
   revision_cooldown_days: 1,
   child_daily_practice_limit: 3,
+  one_set_per_day: true,
   updated_at: '2026-11-04T05:00:00Z',
   ...overrides,
 })
@@ -59,10 +60,11 @@ describe('ReleaseSettingsPage', () => {
     fireEvent.click(await screen.findByRole('button', { name: /Edit\s*Everyone/ }))
     fireEvent.change(await screen.findByLabelText(/Release a new set when/), { target: { value: '60' } })
     fireEvent.click(screen.getByLabelText('Sun'))
+    fireEvent.click(screen.getByLabelText('At most one new set a day'))
     fireEvent.click(screen.getByRole('button', { name: 'Save settings' }))
     expect((await screen.findByRole('status')).textContent).toContain('Saved the settings for Everyone (default)')
     expect(new URLSearchParams(query).get('board') ?? '').toBe('') // empty = the default row
-    expect(saved).toMatchObject({ release_threshold: 0.6, strong_score: 0.85, school_days: [1, 2, 3, 4, 5, 6] })
+    expect(saved).toMatchObject({ release_threshold: 0.6, strong_score: 0.85, school_days: [1, 2, 3, 4, 5, 6], one_set_per_day: false })
   })
 
   it('adds an override for a board and grade and can remove it after asking', async () => {

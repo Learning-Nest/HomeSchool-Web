@@ -7,6 +7,7 @@ export const STYLE_CHOICES: readonly { value: AiImageStyle; label: string; hint:
   { value: 'storybook', label: 'Storybook', hint: 'Friendly, colourful picture book art' },
   { value: 'flat', label: 'Flat colours', hint: 'Simple shapes, clean and bold' },
   { value: 'diagram', label: 'Diagram', hint: 'A clear teaching diagram on a plain background' },
+  { value: 'sticker', label: 'Sticker', hint: 'One cartoon thing with no background, for interactive scenes' },
   { value: 'none', label: 'Plain', hint: 'Exactly what you describe, no added style' },
 ]
 

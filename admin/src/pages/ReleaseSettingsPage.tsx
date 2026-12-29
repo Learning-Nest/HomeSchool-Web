@@ -28,6 +28,7 @@ export const DEFAULT_VALUES: ReleasePolicyValues = {
   revision_open_cap: 5,
   revision_cooldown_days: 1,
   child_daily_practice_limit: 3,
+  one_set_per_day: true,
 }
 
 export function scopeLabel(scope: PolicyScope): string {
@@ -172,6 +173,7 @@ export function ReleaseSettingsPage() {
                 <th scope="col" className="num">
                   Open limit
                 </th>
+                <th scope="col">Sets a day</th>
                 <th scope="col">School days</th>
                 <th scope="col">Updated</th>
                 {isSuperAdmin && <th scope="col">Change</th>}
@@ -188,6 +190,7 @@ export function ReleaseSettingsPage() {
                     <td className="num">{p.set_max_activities}</td>
                     <td className="num">{p.set_minutes}</td>
                     <td className="num">{p.max_open_items}</td>
+                    <td>{p.one_set_per_day ? 'One' : 'No limit'}</td>
                     <td>{daysLabel(p.school_days)}</td>
                     <td>{p.updated_at ? <time dateTime={p.updated_at}>{formatDateTime(p.updated_at)}</time> : '—'}</td>
                     {isSuperAdmin && (
@@ -265,6 +268,11 @@ export function ReleaseSettingsPage() {
                 <input type="number" min={1} max={100} required value={form.max_open_items} onChange={(e) => set('max_open_items', Number(e.target.value))} />
               </label>
             </div>
+            <p>
+              <label className="check-inline">
+                <input type="checkbox" checked={form.one_set_per_day} onChange={(e) => set('one_set_per_day', e.target.checked)} /> At most one new set a day
+              </label>
+            </p>
             <fieldset className="field">
               <legend className="field-label">School days</legend>
               {WEEKDAYS.map(([n, name]) => (
