@@ -64,9 +64,22 @@ const type = (label: RegExp | string, value: string) => fireEvent.change(screen.
 const withScene = (step: Step, template: SceneTemplate, steps?: Step[]) => newScene(step, template, steps)!
 
 describe('SceneEditor', () => {
-  it.each(['instruction', 'timer_task', 'parent_checklist'])('offers nothing for %s', (kind) => {
+  it.each(['timer_task', 'parent_checklist'])('offers nothing for %s', (kind) => {
     show({ id: 's1', type: kind, prompt: 'x' })
     expect(screen.queryByRole('group', { name: /Interactive scene/ })).toBeNull()
+  })
+
+  it('adds a tap-to-learn scene to an instruction', () => {
+    const latest = show({ id: 's1', type: 'instruction', prompt: 'Our neighbourhood has many helpers.' })
+    click(/Add: Tap to learn/)
+    expect(sceneOf(latest.step)!.actors).toHaveLength(2)
+    type('Name of sticker 1', 'Hospital')
+    type('What the child is told about sticker 1', 'Doctors help sick people.')
+    expect(sceneOf(latest.step)!.actors![0]).toMatchObject({ role: 'sticker', label: 'Hospital', info: 'Doctors help sick people.' })
+    click(/Add a sticker/)
+    expect(sceneOf(latest.step)!.actors).toHaveLength(3)
+    click(/Remove sticker 3/)
+    expect(sceneOf(latest.step)!.actors).toHaveLength(2)
   })
 
   it('adds and removes a counting scene, leaving the answer alone', () => {

@@ -85,6 +85,21 @@ function ScenePreview({ scene, urls }: { scene: Scene; urls: ImageUrls }) {
               )),
             )}
         </>
+      ) : scene.template === 'tap_to_learn' ? (
+        <>
+          <p className="preview-note">The child taps a picture to read about it.</p>
+          <ul className="scene-row">
+            {actors
+              .filter((a) => a.role === 'sticker')
+              .map((a) => (
+                <li key={a.id} className="scene-card">
+                  {a.image && <Picture image={a.image} urls={urls} className="pic-small" />}
+                  <span>{a.label}</span>
+                  <small>{a.info}</small>
+                </li>
+              ))}
+          </ul>
+        </>
       ) : scene.template === 'count_and_tap' ? (
         <ul className="scene-row">
           {actors

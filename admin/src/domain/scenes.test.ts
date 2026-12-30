@@ -69,7 +69,7 @@ describe('which steps can have a scene', () => {
     ['multi_choice', ['pick_all', 'sort_into_groups']],
     ['match_pairs', ['drag_to_target']],
     ['short_text', ['word_search']],
-    ['instruction', []],
+    ['instruction', ['tap_to_learn']],
     ['media_prompt', []],
     ['sequence_order', ['put_in_order']],
     ['timer_task', []],
@@ -492,5 +492,52 @@ describe('story sums', () => {
     expect(problems({ ...step, key: { answer: 8 } })).toContain('comes to 7, but the answer is 8')
     expect(problems({ ...step, key: { answer: 7, tolerance: 1 } })).toContain('no tolerance')
     expect(problems(syncScene({ ...step, key: { answer: 8 } }))).toContain('comes to 7')
+  })
+})
+
+describe('tap to learn', () => {
+  const lesson: Step = { id: 's1', type: 'instruction', prompt: 'Our neighbourhood has many helpers.' }
+  const tell = (step: Step) => sceneProblems(step).join(' | ')
+  const filled = (): Step => {
+    const step = newScene(lesson, 'tap_to_learn')!
+    const scene = sceneOf(step)!
+    return withScene(step, { ...scene, actors: scene.actors!.map((a, i) => ({ ...a, label: `Place ${i + 1}`, info: 'It helps us.' })) })
+  }
+
+  it('starts with two empty stickers and asks for their words', () => {
+    const step = newScene(lesson, 'tap_to_learn')!
+    expect(sceneOf(step)!.actors!.map((a) => a.role)).toEqual(['sticker', 'sticker'])
+    expect(tell(step)).toContain('Name every picture')
+    expect(tell(step)).toContain('what every sticker tells')
+  })
+
+  it('needs no marking and is fine once every sticker has a name and words', () => {
+    expect(tell({ ...filled(), scoring: { mode: 'none' } })).toBe('')
+  })
+
+  it('wants every sticker placed, or none', () => {
+    const step = filled()
+    const scene = sceneOf(step)!
+    const half = withScene(step, { ...scene, actors: scene.actors!.map((a, i) => (i === 0 ? { ...a, x: 0.4 } : a)) })
+    expect(tell(half)).toContain('Place every sticker')
+  })
+
+  it('takes two to eight stickers', async () => {
+    const { addSticker, removeSticker, MAX_STICKERS } = await import('./scenes')
+    let step = filled()
+    for (let i = 0; i < 10; i++) step = addSticker(step)
+    expect(sceneOf(step)!.actors).toHaveLength(MAX_STICKERS)
+    const one = removeSticker(filled(), 'a2')
+    expect(tell(one)).toContain('needs 2 to 8 stickers')
+  })
+
+  it('is only for instruction steps and goes when the kind changes', () => {
+    expect(newScene(number(3), 'tap_to_learn')).toBeNull()
+    expect(sceneOf(syncScene({ ...filled(), type: 'reflection' }))).toBeUndefined()
+  })
+
+  it('is left alone when other things in the exercise change', () => {
+    const step = filled()
+    expect(syncScene(step)).toEqual(step)
   })
 })

@@ -2,7 +2,11 @@ import { useState } from 'react'
 import type { ImageRef, Step } from '../../domain/builder'
 import {
   buildWordSearch,
+  addSticker,
   MAX_BRIEF,
+  MAX_INFO,
+  MAX_STICKERS,
+  removeSticker,
   MAX_LABEL,
   MAX_LINE_LABEL,
   MAX_SCENE_WORDS,
@@ -46,6 +50,7 @@ const ROLE_LABELS: Record<string, string> = {
   draggable: 'Item to drag',
   target: 'Place to drop on',
   decoration: 'Decoration',
+  sticker: 'Sticker',
 }
 
 interface Props {
@@ -137,7 +142,7 @@ export function SceneEditor({ step, steps, index, onChange }: Props) {
         </label>
       )}
 
-      {scene.template !== 'word_search' && (
+      {scene.template !== 'word_search' && scene.template !== 'tap_to_learn' && (
         <label className="field">
           <span className="field-label">When tapped</span>
           <select
@@ -208,6 +213,8 @@ export function SceneEditor({ step, steps, index, onChange }: Props) {
 
       {scene.template === 'word_search' ? (
         <WordSearchEditor step={step} steps={steps} scene={scene} readOnly={readOnly} update={update} />
+      ) : scene.template === 'tap_to_learn' ? (
+        <StickersEditor step={step} scene={scene} name={name} readOnly={readOnly} update={update} onChange={onChange} />
       ) : (
         <ul className="scene-actors">
           {(scene.actors ?? []).map((actor) => {
@@ -298,6 +305,154 @@ export function SceneEditor({ step, steps, index, onChange }: Props) {
         }}
       />
     </fieldset>
+  )
+}
+
+function StickersEditor({
+  step,
+  scene,
+  name,
+  readOnly,
+  update,
+  onChange,
+}: {
+  step: Step
+  scene: Scene
+  name: string
+  readOnly: boolean
+  update(patch: Partial<Scene>): void
+  onChange(next: Step): void
+}) {
+  const stickers = (scene.actors ?? []).filter((a) => a.role === 'sticker')
+  const [picked, setPicked] = useState<string | undefined>(stickers[0]?.id)
+  const set = (id: string, patch: Partial<SceneActor>) =>
+    update({ actors: (scene.actors ?? []).map((a) => (a.id === id ? { ...a, ...patch } : a)) })
+  const clearPlace = (id: string) =>
+    update({
+      actors: (scene.actors ?? []).map((a) => {
+        if (a.id !== id) return a
+        const { x: _x, y: _y, ...rest } = a
+        void _x
+        void _y
+        return rest
+      }),
+    })
+  return (
+    <div>
+      <p className="muted">
+        The child is asked to tap a picture. Tapping a sticker shows its name and what you write for it. Nothing is marked.
+      </p>
+      {!readOnly && stickers.length > 0 && (
+        <>
+          <label className="field">
+            <span className="field-label">Place this sticker by clicking the map</span>
+            <select value={picked ?? ''} onChange={(e) => setPicked(e.target.value)}>
+              {stickers.map((a, i) => (
+                <option key={a.id} value={a.id}>
+                  {i + 1}. {a.label.trim() || 'Unnamed sticker'}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div
+            role="group"
+            aria-label={`Where the stickers go in ${name}`}
+            style={{ position: 'relative', aspectRatio: '4 / 3', maxWidth: 360, border: '2px solid #999', borderRadius: 12, background: '#eef3f8', cursor: 'crosshair' }}
+            onClick={(e) => {
+              if (!picked) return
+              const box = e.currentTarget.getBoundingClientRect()
+              const round = (n: number) => Math.round(Math.min(1, Math.max(0, n)) * 100) / 100
+              set(picked, { x: round((e.clientX - box.left) / box.width), y: round((e.clientY - box.top) / box.height) })
+            }}
+          >
+            {stickers.map((a, i) =>
+              a.x === undefined || a.y === undefined ? null : (
+                <span
+                  key={a.id}
+                  style={{
+                    position: 'absolute',
+                    left: `${a.x * 100}%`,
+                    top: `${a.y * 100}%`,
+                    transform: 'translate(-50%, -50%)',
+                    width: 28,
+                    height: 28,
+                    borderRadius: '50%',
+                    background: a.id === picked ? '#f5b800' : '#fff',
+                    border: '2px solid #333',
+                    textAlign: 'center',
+                    lineHeight: '24px',
+                    fontWeight: 700,
+                  }}
+                >
+                  {i + 1}
+                </span>
+              ),
+            )}
+          </div>
+          <p className="muted">Stickers you do not place are spread out evenly.</p>
+        </>
+      )}
+      <ul className="scene-actors">
+        {stickers.map((actor, i) => {
+          const what = `sticker ${i + 1}`
+          return (
+            <li key={actor.id}>
+              <label className="field">
+                <span className="field-label">Name of {what}</span>
+                <input type="text" maxLength={MAX_LABEL} value={actor.label} disabled={readOnly} onChange={(e) => set(actor.id, { label: e.target.value })} />
+              </label>
+              <label className="field">
+                <span className="field-label">What the child is told about {what}</span>
+                <textarea rows={2} maxLength={MAX_INFO} value={actor.info ?? ''} disabled={readOnly} onChange={(e) => set(actor.id, { info: e.target.value })} />
+              </label>
+              <label className="field">
+                <span className="field-label">Picture idea for {what}</span>
+                <input
+                  type="text"
+                  maxLength={MAX_BRIEF}
+                  value={actor.picture_brief ?? ''}
+                  disabled={readOnly}
+                  onChange={(e) => {
+                    const { picture_brief: _old, ...rest } = actor
+                    void _old
+                    const next = e.target.value ? { ...rest, picture_brief: e.target.value } : rest
+                    update({ actors: (scene.actors ?? []).map((a) => (a.id === actor.id ? next : a)) })
+                  }}
+                />
+              </label>
+              <ImageField
+                compact
+                label={`${what} in ${name}`}
+                value={actor.image}
+                onChange={(image: ImageRef | undefined) => {
+                  const { image: _old, ...rest } = actor
+                  void _old
+                  const next = image ? { ...rest, image } : rest
+                  update({ actors: (scene.actors ?? []).map((a) => (a.id === actor.id ? next : a)) })
+                }}
+              />
+              {!readOnly && (
+                <div className="row-actions">
+                  {actor.x !== undefined && (
+                    <button type="button" className="btn btn-small" onClick={() => clearPlace(actor.id)}>
+                      Clear place of {what}
+                    </button>
+                  )}
+                  <button type="button" className="btn btn-small btn-danger-outline" onClick={() => onChange(removeSticker(step, actor.id))}>
+                    Remove {what}
+                  </button>
+                </div>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+      {!readOnly && (
+        <button type="button" className="btn btn-small" disabled={stickers.length >= MAX_STICKERS} onClick={() => onChange(addSticker(step))}>
+          Add a sticker
+        </button>
+      )}
+    </div>
   )
 }
 

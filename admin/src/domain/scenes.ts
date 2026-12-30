@@ -4,7 +4,7 @@
  */
 import type { Choice, ImageRef, Step } from './builder'
 
-export type SceneTemplate = 'count_and_tap' | 'tap_to_choose' | 'pick_all' | 'drag_to_target' | 'sort_into_groups' | 'put_in_order' | 'story_math' | 'word_search'
+export type SceneTemplate = 'count_and_tap' | 'tap_to_choose' | 'pick_all' | 'drag_to_target' | 'sort_into_groups' | 'put_in_order' | 'story_math' | 'word_search' | 'tap_to_learn'
 export type SceneLayout = 'scatter' | 'row' | 'grid' | 'bins_bottom' | 'two_sides' | 'number_line'
 export type StoryOperation = 'add' | 'take_away' | 'equal_groups'
 
@@ -13,7 +13,7 @@ export interface SceneStory {
   take?: number
   groups?: number
 }
-export type ActorRole = 'counted' | 'choice' | 'draggable' | 'target' | 'decoration'
+export type ActorRole = 'counted' | 'choice' | 'draggable' | 'target' | 'decoration' | 'sticker'
 export type WordDirection = 'right' | 'down' | 'down_right'
 
 export interface SceneActor {
@@ -24,6 +24,11 @@ export interface SceneActor {
   count?: number
   picture_brief?: string
   image?: ImageRef
+  /** tap_to_learn sticker: what the child is told after tapping it. */
+  info?: string
+  /** tap_to_learn sticker: centre of the sticker as a fraction (0 to 1) of the background's width and height. */
+  x?: number
+  y?: number
 }
 
 export interface SceneWord {
@@ -61,6 +66,9 @@ export const MAX_BRIEF = 300
 export const MAX_ORDER_ITEMS = 8
 export const MAX_STORY_PICTURES = 24
 export const MAX_LINE_LABEL = 40
+export const MIN_STICKERS = 2
+export const MAX_STICKERS = 8
+export const MAX_INFO = 400
 
 export const TEMPLATE_LABELS: Record<SceneTemplate, string> = {
   count_and_tap: 'Tap to count',
@@ -71,6 +79,7 @@ export const TEMPLATE_LABELS: Record<SceneTemplate, string> = {
   put_in_order: 'Put in order',
   story_math: 'Act out the sum',
   word_search: 'Word search',
+  tap_to_learn: 'Tap to learn',
 }
 
 const TEMPLATES_BY_TYPE: Record<string, readonly SceneTemplate[]> = {
@@ -80,6 +89,7 @@ const TEMPLATES_BY_TYPE: Record<string, readonly SceneTemplate[]> = {
   multi_choice: ['pick_all', 'sort_into_groups'],
   match_pairs: ['drag_to_target'],
   short_text: ['word_search'],
+  instruction: ['tap_to_learn'],
 }
 
 export function templatesFor(type: string): readonly SceneTemplate[] {
@@ -197,7 +207,7 @@ export function syncScene(step: Step): Step {
   const scene = sceneOf(step)
   if (!scene) return step
   if (!templatesFor(step.type).includes(scene.template)) return withScene(step, undefined)
-  if (scene.template === 'word_search') return step
+  if (scene.template === 'word_search' || scene.template === 'tap_to_learn') return step
   const old = scene.actors ?? []
   const used = new Set(old.map((a) => a.id))
   const decorations = old.filter((a) => a.role === 'decoration')
@@ -352,6 +362,24 @@ export function forgetStep(steps: readonly Step[], removedId: string): Step[] {
   })
 }
 
+// ------------------------------------------------------------------------------------------------ stickers
+
+/** Adds an empty sticker to a tap_to_learn scene. */
+export function addSticker(step: Step): Step {
+  const scene = sceneOf(step)
+  if (!scene || scene.template !== 'tap_to_learn') return step
+  const actors = scene.actors ?? []
+  if (actors.filter((a) => a.role === 'sticker').length >= MAX_STICKERS) return step
+  const used = new Set(actors.map((a) => a.id))
+  return withScene(step, { ...scene, actors: [...actors, { id: actorId(used), role: 'sticker', label: '', info: '' }] })
+}
+
+export function removeSticker(step: Step, id: string): Step {
+  const scene = sceneOf(step)
+  if (!scene) return step
+  return withScene(step, { ...scene, actors: (scene.actors ?? []).filter((a) => a.id !== id) })
+}
+
 // ------------------------------------------------------------------------------------------------ new scenes
 
 /** A first scene built from what the step already says, or null when the step cannot take that template. */
@@ -366,6 +394,10 @@ export function newScene(step: Step, template: SceneTemplate, steps: readonly St
       if (built) return withScene(step, { scene_version: 1, template, grid: { cells: built.cells }, words: built.words })
     }
     return null
+  }
+  if (template === 'tap_to_learn') {
+    const blank = (id: string): SceneActor => ({ id, role: 'sticker', label: '', info: '' })
+    return withScene(step, { scene_version: 1, template, actors: [blank('a1'), blank('a2')] })
   }
   const base: Scene = { scene_version: 1, template, motions: { enter: 'pop_in', on_tap: 'bounce' }, actors: [] }
   if (template === 'count_and_tap') base.layout = 'scatter'
@@ -395,7 +427,7 @@ export function sceneProblems(step: Step, steps: readonly Step[] = [step]): stri
   if (!scene || step.enabled === false) return []
   const out: string[] = []
   if (!templatesFor(step.type).includes(scene.template)) return ['This kind of exercise cannot use this scene.']
-  if (step.scoring?.mode === 'none') out.push('A scene needs an exercise that is marked automatically.')
+  if (step.scoring?.mode === 'none' && scene.template !== 'tap_to_learn') out.push('A scene needs an exercise that is marked automatically.')
   const actors = scene.actors ?? []
   if (actors.some((a) => !a.label.trim())) out.push('Name every picture in the scene.')
   if (actors.some((a) => a.image && !a.image.alt.trim()) || (scene.background && !scene.background.image.alt.trim())) {
@@ -434,6 +466,15 @@ export function sceneProblems(step: Step, steps: readonly Step[] = [step]): stri
       else if (result !== step.key?.answer) out.push(`The story comes to ${result}, but the answer is ${step.key?.answer ?? 'not set'}.`)
       if (storyPictures(scene) > MAX_STORY_PICTURES) out.push(`A story can show at most ${MAX_STORY_PICTURES} pictures.`)
       if (step.key?.tolerance) out.push('Story sums need the exact number (no tolerance).')
+      break
+    }
+    case 'tap_to_learn': {
+      const stickers = actors.filter((a) => a.role === 'sticker')
+      if (stickers.length < MIN_STICKERS || stickers.length > MAX_STICKERS) {
+        out.push(`A tap-to-learn scene needs ${MIN_STICKERS} to ${MAX_STICKERS} stickers.`)
+      }
+      if (stickers.some((a) => !(a.info ?? '').trim())) out.push('Write what every sticker tells the child.')
+      if (stickers.some((a) => (a.x === undefined) !== (a.y === undefined))) out.push('Place every sticker on the picture, or leave its place open.')
       break
     }
     case 'word_search': {
