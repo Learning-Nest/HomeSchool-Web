@@ -139,7 +139,21 @@ code {
 }
 
 .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
   font-weight: 700;
+}
+
+.brand-mark {
+  height: 2.25rem;
+  width: auto;
+}
+
+.brand-word {
+  display: block;
+  height: 1.2rem;
+  width: auto;
 }
 
 .nav {

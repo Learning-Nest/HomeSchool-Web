@@ -5,6 +5,7 @@ import { NotStaffError, useAuth } from '../auth/AuthContext'
 import { ErrorPanel } from '../components/ErrorPanel'
 import { EnvBadge } from '../components/EnvBadge'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
+import { Brand } from '../components/Brand'
 
 /** Only in-app paths are honoured as a place to return to. */
 function safeReturnPath(state: unknown): string {
@@ -42,7 +43,7 @@ export function LoginPage() {
     <main className="login-page" id="main">
       <form className="login-card" onSubmit={submit} aria-labelledby="login-heading">
         <div className="login-brand">
-          <span className="brand">HomeSchooling Content</span>
+          <Brand />
           <EnvBadge />
         </div>
         <h1 id="login-heading">Sign in</h1>

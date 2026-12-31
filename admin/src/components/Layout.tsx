@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { EnvBadge } from './EnvBadge'
+import { Brand } from './Brand'
 
 function roleLabel(role: string | null | undefined): string {
   if (role === 'super_admin') return 'Super admin'
@@ -38,7 +39,7 @@ export function Layout() {
       </a>
       <header className="app-header">
         <div className="app-header-inner">
-          <span className="brand">HomeSchooling Content</span>
+          <Brand />
           <EnvBadge />
           <nav aria-label="Main" className="nav">
             {isAdmin && (

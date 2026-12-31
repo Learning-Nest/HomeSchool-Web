@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthContext'
 import { EnvBadge } from '../components/EnvBadge'
 import { ErrorPanel } from '../components/ErrorPanel'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
+import { Brand } from '../components/Brand'
 
 export const MIN_PASSWORD_LENGTH = 10
 
@@ -55,7 +56,7 @@ export function ChangePasswordPage() {
       <main className="login-page" id="main">
         <div className="login-card">
           <div className="login-brand">
-            <span className="brand">HomeSchooling Content</span>
+            <Brand />
             <EnvBadge />
           </div>
           <h1>Password changed</h1>
@@ -74,7 +75,7 @@ export function ChangePasswordPage() {
     <main className="login-page" id="main">
       <form className="login-card" onSubmit={submit} aria-labelledby="pw-heading">
         <div className="login-brand">
-          <span className="brand">HomeSchooling Content</span>
+          <Brand />
           <EnvBadge />
         </div>
         <h1 id="pw-heading">{forced ? 'Choose a new password' : 'Change your password'}</h1>

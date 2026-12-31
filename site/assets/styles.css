@@ -529,3 +529,39 @@ th {
     padding-block: var(--space-5);
   }
 }
+
+/* ---------- Logo ---------- */
+
+.brand-mark {
+  width: auto;
+  height: 3rem;
+}
+
+.brand-word {
+  height: 1.6rem;
+  width: auto;
+}
+
+.hero-split {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-5);
+}
+
+.hero-art {
+  width: min(22rem, 100%);
+  flex: none;
+}
+
+@media (max-width: 52rem) {
+  .hero-split {
+    flex-direction: column-reverse;
+    align-items: flex-start;
+  }
+
+  .hero-art {
+    width: 14rem;
+    align-self: center;
+  }
+}

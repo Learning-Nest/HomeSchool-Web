@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthContext'
 import { EnvBadge } from '../components/EnvBadge'
 import { ErrorPanel } from '../components/ErrorPanel'
 import { useDocumentTitle } from '../hooks/useDocumentTitle'
+import { Brand } from '../components/Brand'
 
 /** Asks the server to email a temporary password. The answer never says whether the address has an account. */
 export function ForgotPasswordPage() {
@@ -34,7 +35,7 @@ export function ForgotPasswordPage() {
     <main className="login-page" id="main">
       <form className="login-card" onSubmit={submit} aria-labelledby="forgot-heading">
         <div className="login-brand">
-          <span className="brand">HomeSchooling Content</span>
+          <Brand />
           <EnvBadge />
         </div>
         <h1 id="forgot-heading">Forgot your password?</h1>
